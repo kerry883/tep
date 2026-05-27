@@ -95,10 +95,30 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-here
 OPENAI_API_KEY=sk-proj-your-openai-key-here
 ```
 
+### 4b. Convex Environment Variables (CRITICAL for Embedding Sync)
+
+Because Convex functions (including the OpenAI embedding generator and Supabase pgvector sync) run serverless in the **Convex Cloud platform** (not in your local Next.js node process), they **cannot** read your local `.env.local` file at runtime. 
+
+To enable the embedding sync feature, you must register these environment variables inside your Convex deployment. You can do this in either of two ways:
+
+#### Option A: Set via the CLI (Fastest)
+Run the following commands in your terminal:
+```bash
+pnpm exec convex env set OPENAI_API_KEY sk-proj-your-openai-key-here
+pnpm exec convex env set SUPABASE_URL https://your-project.supabase.co
+pnpm exec convex env set SUPABASE_SERVICE_ROLE_KEY your-service-role-key-here
+```
+
+#### Option B: Set via the Convex Dashboard
+1. Go to the [Convex Dashboard](https://dashboard.convex.dev).
+2. Select your project and your active development deployment.
+3. Navigate to **Settings** → **Environment Variables**.
+4. Add the three keys (`OPENAI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`) with their respective values.
+
 > **⚠️ Important:**
 > - The `.env.local` file is git-ignored and will **not** be committed. Ask your team lead for the actual values.
 > - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are server-side only — never expose them to the browser.
-> - The Supabase and OpenAI keys are only needed for the **embedding sync** feature. The app will still compile and display scraped events without them — the embedding sync will simply fail gracefully.
+> - The Supabase and OpenAI keys are only needed for the **embedding sync** feature. The app will still compile and display scraped events without them — the embedding sync will simply fail gracefully with a log message.
 
 ---
 

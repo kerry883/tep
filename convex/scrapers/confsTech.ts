@@ -7,52 +7,64 @@ import { NormalizedEvent, cleanText, parseDate, autoTag } from '../internal/norm
 const CONFS_TECH_URL =
   'https://raw.githubusercontent.com/tech-conferences/conference-data/master/conferences'
 
-// Fetch one year file from confs.tech
-async function fetchYear(year: number): Promise<NormalizedEvent[]> {
-  const url = `${CONFS_TECH_URL}/${year}.json`
+const TOPICS = [
+  'accessibility', 'android', 'api', 'css', 'data', 'devops', 'dotnet', 'general',
+  'graphql', 'ios', 'iot', 'java', 'javascript', 'kotlin', 'leadership', 'networking',
+  'opensource', 'performance', 'php', 'product', 'python', 'rust', 'security', 'sre',
+  'testing', 'typescript', 'ux'
+]
+
+// Fetch one topic file for a specific year from confs.tech
+async function fetchTopic(year: number, topic: string): Promise<NormalizedEvent[]> {
+  const url = `${CONFS_TECH_URL}/${year}/${topic}.json`
 
   const res = await fetch(url)
   if (!res.ok) {
-    console.warn(`confs.tech ${year} returned ${res.status}`)
+    // Some topic files might not exist yet, especially for next year
     return []
   }
 
-  const data: any[] = await res.json()
-  const events: NormalizedEvent[] = []
+  try {
+    const data: any[] = await res.json()
+    const events: NormalizedEvent[] = []
 
-  for (const conf of data) {
-    // Skip if missing required fields
-    if (!conf.name || !conf.startDate) continue
+    for (const conf of data) {
+      // Skip if missing required fields
+      if (!conf.name || !conf.startDate) continue
 
-    const title = cleanText(conf.name)
-    const description = cleanText(
-      conf.description ?? `${conf.name} - tech conference`
-    )
-    const tags = autoTag(title, description)
+      const title = cleanText(conf.name)
+      const description = cleanText(
+        conf.description ?? `${conf.name} - tech conference`
+      )
+      const tags = autoTag(title, description)
 
-    // confs.tech marks online conferences with country = 'Online'
-    const isOnline =
-      conf.online === true ||
-      (conf.country ?? '').toLowerCase() === 'online'
+      // confs.tech marks online conferences with country = 'Online'
+      const isOnline =
+        conf.online === true ||
+        (conf.country ?? '').toLowerCase() === 'online'
 
-    events.push({
-      source: 'confs_tech',
-      sourceId: `${conf.name}-${conf.startDate}`.toLowerCase().replace(/\s+/g, '-'),
-      url: conf.url ?? conf.cfpUrl ?? '',
-      title,
-      description,
-      tags: [...new Set([...tags, 'conference'])],
-      startAt: parseDate(conf.startDate) ?? Date.now(),
-      endAt: parseDate(conf.endDate),
-      registrationDeadline: parseDate(conf.cfpEndDate),
-      isOnline,
-      city: isOnline ? undefined : conf.city,
-      country: isOnline ? undefined : conf.country,
-      organizer: undefined,
-    })
+      events.push({
+        source: 'confs_tech',
+        sourceId: `${conf.name}-${conf.startDate}`.toLowerCase().replace(/\s+/g, '-'),
+        url: conf.url ?? conf.cfpUrl ?? '',
+        title,
+        description,
+        tags: [...new Set([...tags, 'conference', topic])],
+        startAt: parseDate(conf.startDate) ?? Date.now(),
+        endAt: parseDate(conf.endDate),
+        registrationDeadline: parseDate(conf.cfpEndDate),
+        isOnline,
+        city: isOnline ? undefined : conf.city,
+        country: isOnline ? undefined : conf.country,
+        organizer: undefined,
+      })
+    }
+
+    return events
+  } catch (err) {
+    console.error(`Error parsing ${url}:`, err)
+    return []
   }
-
-  return events
 }
 
 export const importConfsTech = action({
@@ -60,21 +72,25 @@ export const importConfsTech = action({
   handler: async (ctx) => {
     const currentYear = new Date().getFullYear()
 
-    console.log('Fetching confs.tech events...')
+    console.log('Fetching confs.tech events across all topics...')
 
-    // Fetch current year + next year
-    const [thisYear, nextYear] = await Promise.all([
-      fetchYear(currentYear),
-      fetchYear(currentYear + 1),
-    ])
+    // Fetch current year + next year for all topics
+    const fetchPromises: Promise<NormalizedEvent[]>[] = []
+    
+    for (const year of [currentYear, currentYear + 1]) {
+      for (const topic of TOPICS) {
+        fetchPromises.push(fetchTopic(year, topic))
+      }
+    }
 
-    const allEvents = [...thisYear, ...nextYear]
+    const results = await Promise.all(fetchPromises)
+    const allEvents = results.flat()
 
     // Only keep upcoming events
     const now = Date.now()
     const upcoming = allEvents.filter(e => e.startAt > now)
 
-    console.log(`confs.tech: ${upcoming.length} upcoming events found`)
+    console.log(`confs.tech: ${upcoming.length} upcoming events found across all topics`)
 
     // Ingest each event (write to Convex + trigger vector sync)
     let ingested = 0
