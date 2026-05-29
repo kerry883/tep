@@ -14,6 +14,9 @@ import type * as internal_normalizer from "../internal/normalizer.js";
 import type * as internal_vectorSync from "../internal/vectorSync.js";
 import type * as scrapers_confsTech from "../scrapers/confsTech.js";
 import type * as scrapers_devpost from "../scrapers/devpost.js";
+import type * as scrapers_luma from "../scrapers/luma.js";
+import type * as scrapers_meetup from "../scrapers/meetup.js";
+import type * as scrapers_mlh from "../scrapers/mlh.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +31,9 @@ declare const fullApi: ApiFromModules<{
   "internal/vectorSync": typeof internal_vectorSync;
   "scrapers/confsTech": typeof scrapers_confsTech;
   "scrapers/devpost": typeof scrapers_devpost;
+  "scrapers/luma": typeof scrapers_luma;
+  "scrapers/meetup": typeof scrapers_meetup;
+  "scrapers/mlh": typeof scrapers_mlh;
 }>;
 
 /**

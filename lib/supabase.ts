@@ -11,5 +11,25 @@ export function getSupabaseClient() {
     )
   }
 
-  return createClient(url, key)
+  // Define a minimal WebSocket mock class to prevent Supabase's realtime client
+  // from crashing in the Convex V8 isolate serverless environment (which lacks native WebSockets).
+  class MockWebSocket {
+    static CONNECTING = 0
+    static OPEN = 1
+    static CLOSING = 2
+    static CLOSED = 3
+    addEventListener() {}
+    removeEventListener() {}
+    close() {}
+    send() {}
+  }
+
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+    },
+    realtime: {
+      WebSocket: MockWebSocket as any,
+    },
+  })
 }

@@ -19,6 +19,7 @@ export interface NormalizedEvent {
   lat?: number
   lng?: number
   organizer?: string
+  isLocal?: boolean
 }
 
 // Cleans a raw string from scraped HTML
@@ -73,4 +74,48 @@ export function autoTag(title: string, description: string): string[] {
   }
 
   return [...new Set(tags)]
+}
+
+// Determines if the event is physically located in Nairobi/Kenya
+export function checkIfLocal(event: {
+  title?: string
+  description?: string
+  city?: string
+  country?: string
+  address?: string
+  venueName?: string
+}): boolean {
+  const cityLower = (event.city ?? '').toLowerCase()
+  const countryLower = (event.country ?? '').toLowerCase()
+  const addressLower = (event.address ?? '').toLowerCase()
+  const venueLower = (event.venueName ?? '').toLowerCase()
+  const titleLower = (event.title ?? '').toLowerCase()
+  const descLower = (event.description ?? '').toLowerCase()
+
+  // 1. Direct explicit location field checks
+  if (
+    cityLower.includes('nairobi') ||
+    countryLower.includes('kenya') ||
+    countryLower === 'ke'
+  ) {
+    return true
+  }
+
+  // 2. Textual heuristic fallback checks
+  const keywords = ['nairobi', 'kenya']
+  const searchTexts = [addressLower, venueLower, titleLower, descLower]
+
+  for (const text of searchTexts) {
+    if (keywords.some(kw => text.includes(kw))) {
+      return true
+    }
+  }
+
+  // Special match check: 'KE' isolated word in address/venue
+  const isKeMatch = (str: string) => /\b(ke|kenya)\b/i.test(str)
+  if (isKeMatch(event.address ?? '') || isKeMatch(event.venueName ?? '')) {
+    return true
+  }
+
+  return false
 }

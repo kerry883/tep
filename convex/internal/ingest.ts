@@ -25,10 +25,13 @@ export const upsertEvent = internalMutation({
       lat: v.optional(v.number()),
       lng: v.optional(v.number()),
       organizer: v.optional(v.string()),
+      isLocal: v.optional(v.boolean()),
     }),
   },
   handler: async (ctx, { event }) => {
     const now = Date.now()
+    const { checkIfLocal } = await import('./normalizer')
+    const isLocal = event.isLocal ?? checkIfLocal(event)
 
     // Check if this event already exists (by source + sourceId)
     const existing = await ctx.db
@@ -39,19 +42,32 @@ export const upsertEvent = internalMutation({
       .unique()
 
     if (existing) {
+      const previouslyFailed = existing.embeddingStatus === 'failed'
+
       // Update lastSeenAt and any changed fields
       await ctx.db.patch(existing._id, {
         ...event,
+        isLocal,
         lastSeenAt: now,
-        // Preserve embedding status if already synced
-        embeddingStatus: existing.embeddingStatus,
+        // Reset to pending if it previously failed, otherwise preserve status
+        embeddingStatus: previouslyFailed ? 'pending' : existing.embeddingStatus,
+        embeddingRetries: previouslyFailed ? 0 : existing.embeddingRetries,
       })
+
+      // If it previously failed, schedule a retry now that environment vars are fixed
+      if (previouslyFailed) {
+        await ctx.scheduler.runAfter(0, internal.internal.vectorSync.syncEventEmbedding, {
+          eventId: existing._id,
+        })
+      }
+
       return existing._id
     }
 
     // New event — insert with pending embedding status
     const eventId = await ctx.db.insert('events', {
       ...event,
+      isLocal,
       embeddingStatus: 'pending',
       embeddingRetries: 0,
       lastSeenAt: now,

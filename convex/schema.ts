@@ -41,6 +41,9 @@ export default defineSchema({
     embeddingSyncedAt: v.optional(v.number()),
     embeddingRetries: v.optional(v.number()),
 
+    // Local prioritization (Nairobi/Kenya events)
+    isLocal: v.optional(v.boolean()),
+
     // Scraper metadata
     lastSeenAt: v.number(),
   })
